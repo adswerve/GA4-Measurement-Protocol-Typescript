@@ -12,15 +12,21 @@ export function GA4MPClient(apiSecret, measurementId, clientId) {
   this.GA_ENDPOINT = `https://www.google-analytics.com/mp/collect?measurement_id=${this.MEASUREMENT_ID}&api_secret=${this.API_SECRET}`
   this.DEBUG_ENDPOINT = `https://www.google-analytics.com/debug/mp/collect?measurement_id=${this.MEASUREMENT_ID}&api_secret=${this.API_SECRET}`
 
-  // Outputs the connection details to console
+  const redactSecret = (value) => (value ? '[REDACTED]' : '');
+  const redactEndpoint = (url) =>
+    typeof url === 'string'
+      ? url.replace(/([?&]api_secret=)[^&]*/gi, '$1[REDACTED]')
+      : '';
+
+  // Outputs the connection details to console (with API secret redacted)
   this.readClientInfo = function(){
     console.log(`
     *** Connection details for GA4 Connection ***
-    API_SECRET: ${this.API_SECRET}
+    API_SECRET: ${redactSecret(this.API_SECRET)}
     MEASUREMENT_ID: ${this.MEASUREMENT_ID}
     CLIENT_ID: ${this.CLIENT_ID}
-    GA_ENDPOINT: ${this.GA_ENDPOINT}
-    DEBUG_ENDPOINT: ${this.DEBUG_ENDPOINT}
+    GA_ENDPOINT: ${redactEndpoint(this.GA_ENDPOINT)}
+    DEBUG_ENDPOINT: ${redactEndpoint(this.DEBUG_ENDPOINT)}
     `)
   }
 
@@ -70,7 +76,14 @@ export function GA4MPClient(apiSecret, measurementId, clientId) {
         }).then( res => {
           // console.log(res)
         }).catch( error => {
-          console.log(error)
+          const status = error && error.response ? error.response.status : undefined;
+          const rawMessage = error && error.message ? error.message : 'Request failed';
+          const message = redactEndpoint(rawMessage);
+          if (status !== undefined) {
+            console.error(`GA4 Measurement Protocol request failed (HTTP ${status}): ${message}`);
+          } else {
+            console.error(`GA4 Measurement Protocol request failed: ${message}`);
+          }
         })
       }
     }
